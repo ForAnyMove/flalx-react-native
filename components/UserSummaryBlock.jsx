@@ -158,6 +158,12 @@ const UserSummaryBlock = ({
   // (useJobDetailNavigation.js): fetch the real thing first, behind the
   // global loading spinner, and only open the fullscreen panel once it's
   // actually ready — no flash of lean data replaced by full data after open.
+  const isContactRevealedByStatus =
+    status === 'store-in-progress' ||
+    status === 'store-done' ||
+    status === 'jobs-in-progress' ||
+    status === 'jobs-done';
+
   const openDetails = async () => {
     if (!currentJobId || !userId) {
       setModalVisible(true);
@@ -165,7 +171,12 @@ const UserSummaryBlock = ({
     }
     setAppLoading(true);
     try {
-      const full = await providersController.getJobParticipant(currentJobId, userId);
+      const cached = await providersController.getJobParticipant(currentJobId, userId);
+      const needsRefresh =
+        isContactRevealedByStatus && (!cached || (!cached.email && !cached.phoneNumber));
+      const full = needsRefresh
+        ? await providersController.getJobParticipant(currentJobId, userId, { forceRefresh: true })
+        : cached;
       if (full) setFullUser(full);
     } catch (error) {
       logError('Error fetching job participant:', error);
@@ -178,16 +189,19 @@ const UserSummaryBlock = ({
   };
 
   useEffect(() => {
-    if (modalVisible && currentJobId && userId && status) {
-      providersController.getJobParticipant(currentJobId, userId)
-        .then(full => {
+    if (currentJobId && userId && status && (modalVisible || isContactRevealedByStatus)) {
+      providersController
+        .getJobParticipant(currentJobId, userId, {
+          forceRefresh: isContactRevealedByStatus && (!fullUser?.email && !fullUser?.phoneNumber),
+        })
+        .then((full) => {
           if (full) setFullUser(full);
         })
-        .catch(error => {
+        .catch((error) => {
           logError('Error re-fetching job participant on status change:', error);
         });
     }
-  }, [status, currentJobId, userId, modalVisible, providersController]);
+  }, [status, currentJobId, userId, modalVisible, isContactRevealedByStatus]);
 
 
   const baseUser = fullUser ?? (user.id ? user : user._j);

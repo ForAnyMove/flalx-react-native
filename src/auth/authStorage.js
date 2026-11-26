@@ -18,14 +18,27 @@ import { logError } from '../../utils/log_util';
 const AUTH_SESSION_KEY = 'app_session_token';
 
 const isWeb = Platform.OS === 'web';
-let cachedSessionToken = undefined
+const isLocalWeb =
+  isWeb &&
+  typeof window !== 'undefined' &&
+  (window.location?.hostname === 'localhost' || window.location?.hostname === '127.0.0.1');
+let cachedSessionToken = undefined;
 
 /**
- * Persist the backend app session token (native only).
+ * Persist the backend app session token (native, or local web dev against cross-origin API).
  * @param {string} token
  */
 export async function saveSessionToken(token) {
-  if (isWeb || !token) return;
+  if (!token) return;
+  if (isWeb) {
+    if (isLocalWeb) {
+      cachedSessionToken = token;
+      try {
+        window.sessionStorage?.setItem(AUTH_SESSION_KEY, token);
+      } catch (_) {}
+    }
+    return;
+  }
   try {
     await SecureStore.setItemAsync(AUTH_SESSION_KEY, token);
   } catch (e) {
@@ -34,11 +47,22 @@ export async function saveSessionToken(token) {
 }
 
 /**
- * Read the backend app session token. Returns null on web (cookie transport).
+ * Read the backend app session token. Returns null on production web (cookie transport).
  * @returns {Promise<string | null>}
  */
 export async function getSessionToken() {
-  if (isWeb) return null;
+  if (isWeb) {
+    if (isLocalWeb) {
+      if (cachedSessionToken) return cachedSessionToken;
+      try {
+        cachedSessionToken = window.sessionStorage?.getItem(AUTH_SESSION_KEY) || null;
+        return cachedSessionToken;
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
+  }
   try {
     return await SecureStore.getItemAsync(AUTH_SESSION_KEY);
   } catch (e) {
@@ -48,10 +72,16 @@ export async function getSessionToken() {
 }
 
 /**
- * Remove the backend app session token (native only).
+ * Remove the backend app session token.
  */
 export async function clearSessionToken() {
-  if (isWeb) return;
+  if (isWeb) {
+    cachedSessionToken = null;
+    try {
+      window.sessionStorage?.removeItem(AUTH_SESSION_KEY);
+    } catch (_) {}
+    return;
+  }
   try {
     await SecureStore.deleteItemAsync(AUTH_SESSION_KEY);
   } catch (e) {

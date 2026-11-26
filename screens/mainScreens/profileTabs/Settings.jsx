@@ -30,15 +30,19 @@ import { ACCESSIBILITY_HIT_SLOP } from '../../../constants/themes';
 // getResponsiveSize helper was unused and removed
 
 export default function Settings() {
-  const { themeController, languageController, geolocationController } = useComponentContext();
+  const {
+    themeController,
+    languageController,
+    geolocationController,
+    user,
+    newJobNotificationsController,
+  } = useComponentContext();
   const { showError, showInfo } = useNotification();
   const { height, isLandscape } = useWindowInfo();
   const { t } = useTranslation();
   const isRTL = languageController.isRTL;
   const isWebLandscape = Platform.OS === 'web' && isLandscape;
-
-  // Toggles
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const isBusiness = user?.current?.account_type === 'business';
 
   // Modals
   const [aboutVisible, setAboutVisible] = useState(false);
@@ -264,38 +268,37 @@ export default function Settings() {
             />
           </View>
 
-          {/* <View
-            style={[
-              styles.switchRow,
-              {
-                width: isWebLandscape ? '47%' : '100%',
-                flexDirection: isRTL ? 'row-reverse' : 'row',
-              },
-            ]}
-          >
-            <Text
+          {isBusiness && (
+            <View
               style={[
-                // styles.switchName,
+                styles.switchRow,
                 {
-                  color: themeController.current?.unactiveTextColor,
-                  fontSize: sizes.baseFont,
+                  width: isWebLandscape ? '47%' : '100%',
+                  flexDirection: isRTL ? 'row-reverse' : 'row',
                 },
               ]}
             >
-              {t('settings.notifications')}
-            </Text>
-            <Switch
-              value={notificationsEnabled}
-              onValueChange={setNotificationsEnabled}
-              trackColor={{
-                false: themeController.current?.switchTrackColor,
-                true: themeController.current?.switchTrackColor,
-              }}
-              thumbColor={
-                true ? themeController.current?.switchThumbColor : '#000'
-              }
-            />
-          </View> */}
+              <Text
+                style={{
+                  color: themeController.current?.unactiveTextColor,
+                  fontSize: sizes.baseFont,
+                }}
+              >
+                {t('settings.available', { defaultValue: 'Available' })}
+              </Text>
+              <CustomSwitch
+                value={newJobNotificationsController.enabled}
+                onValueChange={newJobNotificationsController.toggle}
+                disabled={newJobNotificationsController.loading}
+                accessibilityLabel={t('settings.available', { defaultValue: 'Available' })}
+                label={t('settings.available', { defaultValue: 'Available' })}
+                width={sizes.switchWidth}
+                height={sizes.switchHeight}
+                circleSize={sizes.switchCircleSize}
+                padding={sizes.switchPadding}
+              />
+            </View>
+          )}
         </View>
 
         {/* Break Line */}

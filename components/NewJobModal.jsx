@@ -1241,6 +1241,9 @@ export default function NewJobModal({
             label={t('newJob.startDateTime', {
               defaultValue: 'Start date and time',
             })}
+            modalTitle={t('dateTimePicker.start_time', {
+              defaultValue: 'Start Time',
+            })}
             value={startDateTime}
             localValue={startLocal}
             onChange={handleStartDateTimeChange}
@@ -1254,6 +1257,9 @@ export default function NewJobModal({
           <DateTimeInputDouble
             label={t('newJob.startDateTime', {
               defaultValue: 'Start date and time',
+            })}
+            modalTitle={t('dateTimePicker.start_time', {
+              defaultValue: 'Start Time',
             })}
             value={startDateTime}
             localValue={startLocal}
@@ -1271,6 +1277,9 @@ export default function NewJobModal({
             label={t('newJob.endDateTime', {
               defaultValue: 'End date and time',
             })}
+            modalTitle={t('dateTimePicker.end_time', {
+              defaultValue: 'End Time',
+            })}
             value={endDateTime}
             localValue={endLocal}
             onChange={handleEndDateTimeChange}
@@ -1284,6 +1293,9 @@ export default function NewJobModal({
           <DateTimeInputDouble
             label={t('newJob.endDateTime', {
               defaultValue: 'End date and time',
+            })}
+            modalTitle={t('dateTimePicker.end_time', {
+              defaultValue: 'End Time',
             })}
             value={endDateTime}
             localValue={endLocal}
@@ -1903,6 +1915,9 @@ export default function NewJobModal({
                             label={t('newJob.startDateTime', {
                               defaultValue: 'Start date and time',
                             })}
+                            modalTitle={t('dateTimePicker.start_time', {
+                              defaultValue: 'Start Time',
+                            })}
                             value={startDateTime}
                             localValue={startLocal}
                             onChange={handleStartDateTimeChange}
@@ -1916,6 +1931,9 @@ export default function NewJobModal({
                           <DateTimeInputDouble
                             label={t('newJob.startDateTime', {
                               defaultValue: 'Start date and time',
+                            })}
+                            modalTitle={t('dateTimePicker.start_time', {
+                              defaultValue: 'Start Time',
                             })}
                             value={startDateTime}
                             localValue={startLocal}
@@ -1951,6 +1969,9 @@ export default function NewJobModal({
                             label={t('newJob.endDateTime', {
                               defaultValue: 'End date and time',
                             })}
+                            modalTitle={t('dateTimePicker.end_time', {
+                              defaultValue: 'End Time',
+                            })}
                             value={endDateTime}
                             localValue={endLocal}
                             onChange={handleEndDateTimeChange}
@@ -1964,6 +1985,9 @@ export default function NewJobModal({
                           <DateTimeInputDouble
                             label={t('newJob.endDateTime', {
                               defaultValue: 'End date and time',
+                            })}
+                            modalTitle={t('dateTimePicker.end_time', {
+                              defaultValue: 'End Time',
                             })}
                             value={endDateTime}
                             localValue={endLocal}

@@ -68,13 +68,14 @@ export default function providersManager({ session }) {
   // ли личные данные (email/телефон), в зависимости от статуса раскрытия
   // именно для этой работы. Кэш ключуется парой (jobId, userId) — один и тот
   // же пользователь может быть раскрыт в одной работе и не раскрыт в другой.
-  async function getJobParticipant(jobId, userId) {
+  async function getJobParticipant(jobId, userId, options = {}) {
     if (!jobId || !userId) return null;
 
+    const { forceRefresh = false } = options;
     const cacheKey = `${jobId}:${userId}`;
 
     // 1. проверить кэш
-    if (cache[cacheKey]) {
+    if (!forceRefresh && cache[cacheKey]) {
       return cache[cacheKey];
     }
 
@@ -87,6 +88,20 @@ export default function providersManager({ session }) {
     setCache((prev) => ({ ...prev, [cacheKey]: user }));
 
     return user;
+  }
+
+  function invalidateJobParticipants(jobId, userId = null) {
+    setCache((prev) => {
+      if (!jobId) return {};
+      const next = {};
+      const prefix = userId ? `${jobId}:${userId}` : `${jobId}:`;
+      for (const [key, val] of Object.entries(prev)) {
+        if (userId ? key !== prefix : !key.startsWith(prefix)) {
+          next[key] = val;
+        }
+      }
+      return next;
+    });
   }
 
   // добавить комментарий
@@ -160,6 +175,7 @@ export default function providersManager({ session }) {
   return {
     providers,
     getJobParticipant,
+    invalidateJobParticipants,
     loading,
     error,
     setComment,

@@ -181,6 +181,8 @@ const RegisterProfessionModal = ({ visible, onClose, onRequestDone, onBack }) =>
       passport_photo_urls: docs.passport_photos,
       certificate_photo_urls: docs.certificate_photos,
       experience,
+      years_of_experience: experience,
+      work_experience: experience,
     }).then((data) => {
       setIsAddModalVisible(false);
       setIsSubmitted(true);

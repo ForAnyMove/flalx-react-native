@@ -313,11 +313,9 @@ export default function ShowJobModal({
 
     // Проверка изменения положения
     if (currentLocation) {
-      const prev = prevJobLocation.current;
-      if (prev && prev !== currentLocation) {
-        const fromStatus = `${isCreator ? 'store' : 'jobs'}-${prev.replace('_', '-')}`;
-        const toStatus = `${isCreator ? 'store' : 'jobs'}-${currentLocation.replace('_', '-')}`;
-        setStatus(toStatus);
+      const targetStatus = `${isCreator ? 'store' : 'jobs'}-${currentLocation.replace('_', '-')}`;
+      if (status !== targetStatus) {
+        setStatus(targetStatus);
       }
 
       prevJobLocation.current = currentLocation;
@@ -769,14 +767,14 @@ export default function ShowJobModal({
     if (!currentJobInfo) setLoading(true);
 
     const allLists = [
-      ...jobsController.creator.pending,
-      ...jobsController.creator.waiting,
       ...jobsController.creator.inProgress,
       ...jobsController.creator.done,
-      ...jobsController.executor.new,
-      ...jobsController.executor.waiting,
+      ...jobsController.creator.waiting,
+      ...jobsController.creator.pending,
       ...jobsController.executor.inProgress,
       ...jobsController.executor.done,
+      ...jobsController.executor.waiting,
+      ...jobsController.executor.new,
     ];
     const job = allLists.find(j => j.id === currentJobId);
 

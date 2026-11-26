@@ -39,6 +39,7 @@ function handleNotificationTap(response) {
 
     switch (data.type) {
         // ─── Job-related ─────────────────────────────────────────────────
+        case 'NEW_JOB_AVAILABLE':
         case 'JOB_PROVIDER_ADDED':
         case 'JOB_EXECUTOR_ASSIGNED':
         case 'JOB_STATUS_CHANGED':

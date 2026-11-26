@@ -65,6 +65,8 @@ export const WebSocketProvider = ({ children }) => {
     });
   }, [refs]);
 
+  const handleMessageReceivedRef = useRef(null);
+
   useEffect(() => {
     if (!session || !user.current?.id || !session.serverURL) return;
 
@@ -75,7 +77,7 @@ export const WebSocketProvider = ({ children }) => {
     wsRef.current = connectWebSocket({
       userId: user.current?.id,
       serverUrl: session.serverURL,
-      onMessage: (data) => handleMessageReceived(data),
+      onMessage: (data) => handleMessageReceivedRef.current?.(data),
       onStatusChange: (isConnected) => setConnected(isConnected),
     });
 
@@ -84,6 +86,23 @@ export const WebSocketProvider = ({ children }) => {
       wsRef.current = null;
     };
   }, [session?.serverURL, user.current?.id]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible' && session?.status && user.current?.id) {
+        jobsController?.reloadAll?.();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+    };
+  }, [session?.status, user.current?.id, jobsController]);
 
   const handleMessageReceived = (message) => {
     setLastMessage(message);
@@ -138,6 +157,10 @@ export const WebSocketProvider = ({ children }) => {
         jobsController?.reloadAll?.();
         break;
       }
+      case 'NEW_JOB_AVAILABLE': {
+        jobsController?.reloadExecutorNew?.();
+        break;
+      }
       case 'JOB_SUBTYPE_CREATED':
       case 'JOB_TYPE_CREATED': {
         jobTypesController?.reloadJobTypes?.();
@@ -151,6 +174,7 @@ export const WebSocketProvider = ({ children }) => {
       }
       case 'JOB_EXECUTOR_ASSIGNED': {
         const jobId = message.payload?.jobId;
+        providersController?.invalidateJobParticipants?.(jobId);
         switch (message.payload?.role) {
           case 'creator':
             const executorId = message.payload?.executorId;
@@ -166,6 +190,7 @@ export const WebSocketProvider = ({ children }) => {
             jobsController.reloadExecutor();
             break;
           default:
+            jobsController.reloadAll();
         }
         break;
       }
@@ -472,14 +497,17 @@ export const WebSocketProvider = ({ children }) => {
         break;
       }
       case 'JOB_PROVIDER_SELECTED': {
+        providersController?.invalidateJobParticipants?.(message.payload?.jobId);
         jobsController.reloadAll();
         break;
       }
       case 'JOB_PROVIDER_CONFIRMED': {
+        providersController?.invalidateJobParticipants?.(message.payload?.jobId);
         jobsController.reloadAll();
         break;
       }
       case 'JOB_PROVIDER_REJECTED': {
+        providersController?.invalidateJobParticipants?.(message.payload?.jobId);
         fetchRefs();
         jobsController.reloadAll();
         break;
@@ -489,6 +517,7 @@ export const WebSocketProvider = ({ children }) => {
         break;
       }
       case 'JOB_CHARGE_COMPLETED': {
+        providersController?.invalidateJobParticipants?.(message.payload?.jobId);
         jobsController.reloadAll();
         break;
       }
@@ -526,6 +555,8 @@ export const WebSocketProvider = ({ children }) => {
       case 'PROFESSION_REQUEST_APPROVED':
       case 'PROFESSION_REQUEST_REJECTED':
       case 'PROFESSION_REQUEST_STATUS_CHANGED':
+      case 'USER_PROFESSION_VERIFIED':
+      case 'USER_PROFESSION_REJECTED':
       case 'USER_PROFESSION_REQUEST_APPROVED':
       case 'USER_PROFESSION_REQUEST_REJECTED':
       case 'USER_PROFESSION_REQUEST_STATUS_CHANGED':
@@ -535,9 +566,12 @@ export const WebSocketProvider = ({ children }) => {
       case 'USER_PROFESSION_UPDATED':
       case 'SYSTEM_PROFESSION_REQUEST_APPROVED':
       case 'SYSTEM_PROFESSION_REQUEST_REJECTED':
+      case 'TYPE_CREATION_APPROVED':
+      case 'TYPE_CREATION_REJECTED':
       case 'USER_TYPE_REQUEST_APPROVED':
       case 'USER_TYPE_REQUEST_REJECTED': {
         jobTypesController?.reloadProfessionRequests?.();
+        jobsController?.reloadExecutorNew?.();
         break;
       }
       case 'JOB_TYPE_CREATED':
@@ -552,6 +586,8 @@ export const WebSocketProvider = ({ children }) => {
         break;
     }
   };
+
+  handleMessageReceivedRef.current = handleMessageReceived;
 
   return (
     <WebSocketContext.Provider value={{ lastMessage, connected, fetchArchivedRefs: fetchRefs }}>

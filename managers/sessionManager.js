@@ -104,14 +104,13 @@ export default function sessionManager({ setAppLoading } = {}) {
 
   async function bootstrap() {
     try {
-      if (Platform.OS !== 'web') {
-        const token = await getSessionToken();
+      const token = await getSessionToken();
+      if (token) {
         setAppSessionToken(token);
+      } else if (Platform.OS !== 'web') {
         // No stored token on native => definitely unauthenticated, skip /me.
-        if (!token) {
-          setLoader(false);
-          return;
-        }
+        setLoader(false);
+        return;
       }
       await refreshMe();
     } catch (e) {

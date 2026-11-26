@@ -107,6 +107,7 @@ const FormInput = ({ label, value, placeholder, onChangeText, hint, keyboardType
 
 const DateInput = ({
   label,
+  modalTitle,
   value,
   localValue,
   onChange,
@@ -122,6 +123,7 @@ const DateInput = ({
 }) => (
   <CustomDateTimeInput
     label={label}
+    modalTitle={modalTitle}
     value={value}
     localValue={localValue}
     onChange={onChange}
@@ -425,6 +427,7 @@ const InterestRequestModal = ({
           <View style={{ gap: sizes.itemMarginBottom / 2, marginBottom: sizes.smallGap }}>
             <DateInput
               label={t('common.from', { defaultValue: 'From' })}
+              modalTitle={t('dateTimePicker.start_time', { defaultValue: 'Start Time' })}
               value={formData.startDate}
               localValue={formData.startLocal}
               onChange={(nextValue, meta) => handleDateChange('startDate', 'startLocal', nextValue, meta)}
@@ -438,6 +441,7 @@ const InterestRequestModal = ({
             />
             <DateInput
               label={t('common.to', { defaultValue: 'To' })}
+              modalTitle={t('dateTimePicker.end_time', { defaultValue: 'End Time' })}
               value={formData.endDate}
               localValue={formData.endLocal}
               onChange={(nextValue, meta) => handleDateChange('endDate', 'endLocal', nextValue, meta)}

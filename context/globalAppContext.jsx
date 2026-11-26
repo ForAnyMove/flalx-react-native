@@ -14,6 +14,7 @@ import { useGeolocation } from '../managers/useGeolocation';
 import couponsManager from '../managers/couponsManager';
 import { logError } from '../utils/log_util';
 import paymentsManager from '../managers/paymentsManager';
+import newJobNotificationsManager from '../managers/newJobNotificationsManager';
 
 const ComponentContext = createContext();
 
@@ -40,6 +41,7 @@ export const ComponentProvider = ({ children }) => {
   const geolocationController = useGeolocation();
   const couponsManagerController = couponsManager({ session });
   const paymentsManagerController = paymentsManager({ session });
+  const newJobNotificationsController = newJobNotificationsManager({ session, user });
 
   const { registerControl, forgotPassControl } = authTabsManager();
 
@@ -130,6 +132,7 @@ export const ComponentProvider = ({ children }) => {
         geolocationController,
         couponsManagerController,
         paymentsManagerController,
+        newJobNotificationsController,
       }}
     >
       {children}

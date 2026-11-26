@@ -48,6 +48,7 @@ const TIME_OPTION_HEIGHT = 40;
 
 export default function CustomDateTimeInput({
   label,
+  modalTitle,
   value,
   onChange,
   readOnly = false,
@@ -102,6 +103,8 @@ export default function CustomDateTimeInput({
       iconSize: scale(20),
       modalWidth: isWebLandscape ? scale(380) : '92%',
       modalPadding: scale(16),
+      modalTitleSize: scale(18),
+      modalTitleMarginBottom: scale(10),
       titleSize: scale(18),
       navSize: scale(20),
       weekdaySize: scale(12),
@@ -386,6 +389,20 @@ export default function CustomDateTimeInput({
               },
             ]}
           >
+            {(modalTitle || label) ? (
+              <Text
+                style={[
+                  styles.modalHeaderTitle,
+                  {
+                    color: theme?.primaryColor || theme?.textColor,
+                    fontSize: sizes.modalTitleSize,
+                    marginBottom: sizes.modalTitleMarginBottom,
+                  },
+                ]}
+              >
+                {modalTitle || label}
+              </Text>
+            ) : null}
             <View style={[styles.header, { marginBottom: sizes.headerMarginBottom }, isRTL && { flexDirection: 'row-reverse' }]}>
               <TouchableOpacity
                 onPress={() => changeMonth(-1)}
@@ -739,6 +756,10 @@ const styles = StyleSheet.create({
   },
   pickerCard: {
     maxHeight: '92%',
+  },
+  modalHeaderTitle: {
+    fontFamily: 'Rubik-Bold',
+    textAlign: 'center',
   },
   header: {
     flexDirection: 'row',

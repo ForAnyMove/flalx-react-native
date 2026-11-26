@@ -13,6 +13,7 @@ import {
 import { jobImages } from '../../../constants/jobImages';
 import JobTypeSelector from '../../../components/JobTypeSelector';
 import SearchPanel from '../../../components/SearchPanel';
+import CustomSwitch from '../../../components/ui/CustomSwitch';
 import { useComponentContext } from '../../../context/globalAppContext';
 import { useWindowInfo } from '../../../context/windowContext';
 import { useTranslation } from 'react-i18next';
@@ -28,8 +29,15 @@ export default function NewScreen({
   setJobModalStatus,
   setJobStatusInfo,
 }) {
-  const { themeController, jobsController, languageController, geolocationController, user, jobTypesController } =
-    useComponentContext();
+  const {
+    themeController,
+    jobsController,
+    languageController,
+    geolocationController,
+    user,
+    jobTypesController,
+    newJobNotificationsController,
+  } = useComponentContext();
   const openJobDetail = useJobDetailNavigation({ setCurrentJobId, setShowJobModalVisible, setJobModalStatus, setJobStatusInfo });
   const { tField } = useLocalization(languageController.current);
   const { width, height, isLandscape } = useWindowInfo();
@@ -90,6 +98,10 @@ export default function NewScreen({
       refreshBtnIcon: isWebLandscape ? web(16) : mobile(16),
       refreshBtnGap: isWebLandscape ? web(12) : mobile(12),
       textContentPaddingVertical: isWebLandscape ? web(10) : mobile(10),
+      switchWidth: isWebLandscape ? web(46) : mobile(46),
+      switchHeight: isWebLandscape ? web(26) : mobile(26),
+      switchCircleSize: isWebLandscape ? web(18) : mobile(18),
+      switchPadding: isWebLandscape ? web(4) : mobile(4),
     };
   }, [width, height, isWebLandscape]);
 
@@ -101,7 +113,7 @@ export default function NewScreen({
 
     // 1. Check user.current.professions (if objects)
     const userProfs = Array.isArray(user?.current?.professions) ? user.current.professions : [];
-    const matchInUser = userProfs.find((p) => {
+    const matchesInUser = userProfs.filter((p) => {
       if (!p || typeof p !== 'object') return false;
       const pTypeId = p.job_type_id || p.job_type?.id;
       const pSubTypeId = p.job_subtype_id || p.job_subtype?.id;
@@ -109,46 +121,67 @@ export default function NewScreen({
       const pSubTypeKey = p.job_subtype?.key;
 
       if (jobSubTypeId || jobSubTypeKey) {
-        return (jobSubTypeId && pSubTypeId === jobSubTypeId) || (jobSubTypeKey && pSubTypeKey === jobSubTypeKey);
+        return (
+          (jobSubTypeId && pSubTypeId === jobSubTypeId) ||
+          (jobSubTypeKey && pSubTypeKey === jobSubTypeKey) ||
+          (!pSubTypeId && !pSubTypeKey && ((jobTypeId && pTypeId === jobTypeId) || (jobTypeKey && pTypeKey === jobTypeKey)))
+        );
       }
       if (jobTypeId || jobTypeKey) {
         return (jobTypeId && pTypeId === jobTypeId) || (jobTypeKey && pTypeKey === jobTypeKey);
       }
       return false;
     });
-    if (matchInUser) {
-      const raw = matchInUser.years_of_experience || matchInUser.experience;
-      const date = matchInUser.verified_at || matchInUser.updated_at || matchInUser.created_at;
-      const current = calculateCurrentExperience(raw, date);
-      return getExperienceMonths(current || raw);
+    if (matchesInUser.length > 0) {
+      return Math.max(
+        ...matchesInUser.map((m) => {
+          const raw = m.years_of_experience || m.work_experience || m.experience;
+          const date = m.verified_at || m.updated_at || m.created_at;
+          const current = calculateCurrentExperience(raw, date);
+          return getExperienceMonths(current || raw);
+        })
+      );
     }
 
-    // 2. Check approved profession requests in userToUserRequest.list
-    const reqs = Array.isArray(jobTypesController?.userToUserRequest?.list)
-      ? jobTypesController.userToUserRequest.list
-      : [];
-    const matchInReqs = reqs.find((r) => {
+    // 2. Check approved profession requests in userToUserRequest.list and userToSystemRequest.list
+    const reqs = [
+      ...(Array.isArray(jobTypesController?.userToUserRequest?.list)
+        ? jobTypesController.userToUserRequest.list
+        : []),
+      ...(Array.isArray(jobTypesController?.userToSystemRequest?.list)
+        ? jobTypesController.userToSystemRequest.list
+        : []),
+    ];
+    const matchesInReqs = reqs.filter((r) => {
       const isApproved = r.status === 'approved' || r.is_verified === true;
       if (!isApproved) return false;
 
-      const rSubTypeId = r.job_subtype_id || r.job_subtype?.id;
-      const rTypeId = r.job_type_id || r.job_type?.id;
+      const rSubTypeId = r.job_subtype_id || r.final_subtype_id || r.job_subtype?.id;
+      const rTypeId = r.job_type_id || r.final_type_id || r.selected_type_id || r.job_type?.id;
       const rSubTypeKey = r.job_subtype?.key;
       const rTypeKey = r.job_type?.key;
 
       if (jobSubTypeId || jobSubTypeKey) {
-        return (jobSubTypeId && rSubTypeId === jobSubTypeId) || (jobSubTypeKey && rSubTypeKey === jobSubTypeKey);
+        return (
+          (jobSubTypeId && rSubTypeId === jobSubTypeId) ||
+          (jobSubTypeKey && rSubTypeKey === jobSubTypeKey) ||
+          (!rSubTypeId && !rSubTypeKey && ((jobTypeId && rTypeId === jobTypeId) || (jobTypeKey && rTypeKey === jobTypeKey)))
+        );
       }
       if (jobTypeId || jobTypeKey) {
         return (jobTypeId && rTypeId === jobTypeId) || (jobTypeKey && rTypeKey === jobTypeKey);
       }
       return false;
     });
-    if (matchInReqs) {
-      const raw = matchInReqs.years_of_experience || matchInReqs.experience;
-      const date = matchInReqs.verified_at || matchInReqs.updated_at || matchInReqs.created_at;
-      const current = calculateCurrentExperience(raw, date);
-      return getExperienceMonths(current || raw);
+    if (matchesInReqs.length > 0) {
+      return Math.max(
+        ...matchesInReqs.map((m) => {
+          const raw = m.years_of_experience || m.work_experience || m.experience;
+          const date = m.verified_at || m.updated_at || m.created_at;
+          const current = calculateCurrentExperience(raw, date);
+          return getExperienceMonths(current || raw);
+        })
+      );
     }
 
     // 3. Fallback to general user experience
@@ -157,7 +190,9 @@ export default function NewScreen({
       return getExperienceMonths(raw);
     }
 
-    return 0;
+    // Return null when local profession data is not yet loaded or doesn't contain the entry;
+    // GET /jobs/as-executor/new already filters by verified professions and experience on the backend.
+    return null;
   };
 
   const filteredJobsList =
@@ -176,6 +211,7 @@ export default function NewScreen({
           const reqMonths = getExperienceMonths(job.experience);
           if (reqMonths <= 0) return true;
           const contractorMonths = getContractorExperienceForJob(job);
+          if (contractorMonths === null) return true;
           return contractorMonths >= reqMonths;
         })
         .filter((job) =>
@@ -252,6 +288,42 @@ export default function NewScreen({
             </>
           )}
         </TouchableOpacity>
+        {user?.current?.account_type === 'business' && (
+          <View
+            style={{
+              flexDirection: isRTL ? 'row-reverse' : 'row',
+              alignItems: 'center',
+              height: sizes.refreshBtnHeight,
+              paddingHorizontal: sizes.refreshBtnPaddingHorizontal * 0.75,
+              borderRadius: sizes.refreshBtnBorderRadius,
+              borderWidth: 1,
+              borderColor: themeController.current?.buttonColorSecondaryDefault,
+              backgroundColor: themeController.current?.backgroundColor,
+              gap: sizes.refreshBtnGap / 2,
+            }}
+          >
+            <Text
+              style={{
+                color: themeController.current?.textColor,
+                fontSize: sizes.refreshBtnFont,
+                fontFamily: 'Rubik-Medium',
+              }}
+            >
+              {t('settings.available', { defaultValue: 'Available' })}
+            </Text>
+            <CustomSwitch
+              value={newJobNotificationsController.enabled}
+              onValueChange={newJobNotificationsController.toggle}
+              disabled={newJobNotificationsController.loading}
+              accessibilityLabel={t('settings.available', { defaultValue: 'Available' })}
+              label={t('settings.available', { defaultValue: 'Available' })}
+              width={sizes.switchWidth}
+              height={sizes.switchHeight}
+              circleSize={sizes.switchCircleSize}
+              padding={sizes.switchPadding}
+            />
+          </View>
+        )}
       </View>
       <View>
         <JobTypeSelector
