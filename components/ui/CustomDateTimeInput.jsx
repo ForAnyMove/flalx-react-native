@@ -17,12 +17,13 @@ import { scaleByHeight, scaleByHeightMobile } from '../../utils/resizeFuncs';
 import AppModal from './AppModal';
 import { ACCESSIBILITY_HIT_SLOP } from '../../constants/themes';
 import {
-  formatDisplayDateTime,
   formatLocalDateTime,
   formatTimezoneLabel,
   getDeviceTimezone,
   getTimezoneOptions,
-  toLocalDateTimeString,
+  parseLocalDateTime,
+  toWallDate,
+  wallDateToZonedValue,
 } from '../../utils/datetimeTimezone';
 
 const pad = (value) => String(value).padStart(2, '0');
@@ -36,13 +37,12 @@ const normalizeDate = (value) => {
 
 const setDateParts = (baseDate, year, month, day) => {
   const next = new Date(baseDate);
-  next.setFullYear(year);
-  next.setMonth(month);
-  next.setDate(day);
-  next.setSeconds(0);
-  next.setMilliseconds(0);
+  next.setUTCFullYear(year, month, day);
+  next.setUTCSeconds(0, 0);
   return next;
 };
+
+const monthOf = (wallDate) => new Date(wallDate.getUTCFullYear(), wallDate.getUTCMonth(), 1);
 
 const TIME_OPTION_HEIGHT = 40;
 
@@ -78,8 +78,12 @@ export default function CustomDateTimeInput({
   const selectedTimezone = timezone || getDeviceTimezone();
   const isWebLandscape = Platform.OS === 'web' && isLandscape;
   const [isOpen, setIsOpen] = useState(false);
-  const [draftDate, setDraftDate] = useState(() => normalizeDate(value));
-  const [visibleMonth, setVisibleMonth] = useState(() => normalizeDate(value));
+  // The clock time shown for `value` in the selected zone, as a wall date (see
+  // toWallDate): the stored local string when there is one.
+  const getShownWallDate = () =>
+    parseLocalDateTime(localValue) ?? toWallDate(normalizeDate(value), selectedTimezone);
+  const [draftDate, setDraftDate] = useState(getShownWallDate);
+  const [visibleMonth, setVisibleMonth] = useState(() => monthOf(getShownWallDate()));
   const [validationError, setValidationError] = useState('');
   const [timezoneListOpen, setTimezoneListOpen] = useState(false);
   const [timezoneSearch, setTimezoneSearch] = useState('');
@@ -151,12 +155,11 @@ export default function CustomDateTimeInput({
     [timezoneSearch, timezoneOptions]
   );
 
-  const selectedDate = normalizeDate(value);
   const includeTime = displayFormat !== 'date' && mode === 'datetime';
   const displayValue = localValue
     ? formatLocalDateTime(localValue, null, includeTime)
     : value
-      ? formatDisplayDateTime(selectedDate, includeTime)
+      ? formatLocalDateTime(getShownWallDate().toISOString(), null, includeTime)
       : readOnly
         ? t('common.none', { defaultValue: 'None' })
         : placeholder || t('dateTimePicker.select');
@@ -167,9 +170,9 @@ export default function CustomDateTimeInput({
 
   const openPicker = () => {
     if (readOnly) return;
-    const current = normalizeDate(value);
+    const current = getShownWallDate();
     setDraftDate(current);
-    setVisibleMonth(current);
+    setVisibleMonth(monthOf(current));
     setValidationError('');
     setTimezoneListOpen(false);
     setIsOpen(true);
@@ -180,23 +183,22 @@ export default function CustomDateTimeInput({
   };
 
   const applyPicker = () => {
-    const next = new Date(draftDate);
+    const wall = new Date(draftDate);
     if (mode === 'date') {
-      next.setHours(0);
-      next.setMinutes(0);
-      next.setSeconds(0);
-      next.setMilliseconds(0);
+      wall.setUTCHours(0, 0, 0, 0);
     }
-    if (minValue && next.getTime() < normalizeDate(minValue).getTime()) {
+    const next = wallDateToZonedValue(wall, selectedTimezone);
+    const nextTime = new Date(next.value).getTime();
+    if (minValue && nextTime < normalizeDate(minValue).getTime()) {
       setValidationError(minErrorMessage || t('dateTimePicker.min_error'));
       return;
     }
-    if (maxValue && next.getTime() > normalizeDate(maxValue).getTime()) {
+    if (maxValue && nextTime > normalizeDate(maxValue).getTime()) {
       setValidationError(maxErrorMessage || t('dateTimePicker.max_error'));
       return;
     }
-    onChange?.(next.toISOString(), {
-      localDateTime: toLocalDateTimeString(next),
+    onChange?.(next.value, {
+      localDateTime: next.localDateTime,
       timezone: selectedTimezone,
     });
     setIsOpen(false);
@@ -210,10 +212,9 @@ export default function CustomDateTimeInput({
 
   const setTimePart = (part, valueToSet) => {
     const next = new Date(draftDate);
-    if (part === 'hour') next.setHours(valueToSet);
-    if (part === 'minute') next.setMinutes(valueToSet);
-    next.setSeconds(0);
-    next.setMilliseconds(0);
+    if (part === 'hour') next.setUTCHours(valueToSet);
+    if (part === 'minute') next.setUTCMinutes(valueToSet);
+    next.setUTCSeconds(0, 0);
     setDraftDate(next);
     setValidationError('');
   };
@@ -232,7 +233,7 @@ export default function CustomDateTimeInput({
   );
   const year = visibleMonth.getFullYear();
   const month = visibleMonth.getMonth();
-  const today = new Date();
+  const today = toWallDate(new Date(), selectedTimezone);
   const firstDay = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const cells = [
@@ -269,12 +270,12 @@ export default function CustomDateTimeInput({
     const index = Math.round(y / step);
     if (part === 'hour') {
       const clamped = Math.max(0, Math.min(23, index));
-      if (clamped !== draftDate.getHours()) {
+      if (clamped !== draftDate.getUTCHours()) {
         setTimePart('hour', clamped);
       }
     } else {
       const clamped = Math.max(0, Math.min(59, index));
-      if (clamped !== draftDate.getMinutes()) {
+      if (clamped !== draftDate.getUTCMinutes()) {
         setTimePart('minute', clamped);
       }
     }
@@ -283,11 +284,11 @@ export default function CustomDateTimeInput({
   const scrollTimeToSelected = () => {
     if (mode !== 'datetime') return;
     hourScrollRef.current?.scrollTo({
-      y: draftDate.getHours() * itemStep,
+      y: draftDate.getUTCHours() * itemStep,
       animated: false,
     });
     minuteScrollRef.current?.scrollTo({
-      y: draftDate.getMinutes() * itemStep,
+      y: draftDate.getUTCMinutes() * itemStep,
       animated: false,
     });
   };
@@ -540,14 +541,14 @@ export default function CustomDateTimeInput({
                 {cells.map((day, index) => {
                   const isSelected =
                     day &&
-                    draftDate.getFullYear() === year &&
-                    draftDate.getMonth() === month &&
-                    draftDate.getDate() === day;
+                    draftDate.getUTCFullYear() === year &&
+                    draftDate.getUTCMonth() === month &&
+                    draftDate.getUTCDate() === day;
                   const isToday =
                     day &&
-                    today.getFullYear() === year &&
-                    today.getMonth() === month &&
-                    today.getDate() === day;
+                    today.getUTCFullYear() === year &&
+                    today.getUTCMonth() === month &&
+                    today.getUTCDate() === day;
                   return (
                     <TouchableOpacity
                       key={`${index}-${day || 'blank'}`}
@@ -589,7 +590,7 @@ export default function CustomDateTimeInput({
               {mode === 'datetime' && (
                 <>
                   <Text style={[styles.selectedTimeText, { color: theme?.textColor, fontSize: sizes.timeTextSize, marginTop: timeSectionMarginTop, writingDirection: 'ltr' }]}>
-                    {pad(draftDate.getHours())}:{pad(draftDate.getMinutes())}
+                    {pad(draftDate.getUTCHours())}:{pad(draftDate.getUTCMinutes())}
                   </Text>
 
                   <View style={[styles.timeSection, { marginTop: timeSectionMarginTop, gap: sizes.gap, flexDirection: 'row', direction: 'ltr' }]}>
@@ -623,14 +624,14 @@ export default function CustomDateTimeInput({
                               borderRadius: sizes.borderRadius,
                             },
                             Platform.OS === 'web' && { scrollSnapAlign: 'center' },
-                            draftDate.getHours() === hour && { backgroundColor: theme?.primaryColor },
+                            draftDate.getUTCHours() === hour && { backgroundColor: theme?.primaryColor },
                           ]}
                           onPress={() => selectHour(hour)}
                         >
                           <Text
                             style={[
                               styles.timeOptionText,
-                              { fontSize: sizes.timeOptionFontSize, color: draftDate.getHours() === hour ? theme?.buttonTextColorPrimary : theme?.textColor },
+                              { fontSize: sizes.timeOptionFontSize, color: draftDate.getUTCHours() === hour ? theme?.buttonTextColorPrimary : theme?.textColor },
                             ]}
                           >
                             {pad(hour)}
@@ -669,14 +670,14 @@ export default function CustomDateTimeInput({
                               borderRadius: sizes.borderRadius,
                             },
                             Platform.OS === 'web' && { scrollSnapAlign: 'center' },
-                            draftDate.getMinutes() === minute && { backgroundColor: theme?.primaryColor },
+                            draftDate.getUTCMinutes() === minute && { backgroundColor: theme?.primaryColor },
                           ]}
                           onPress={() => selectMinute(minute)}
                         >
                           <Text
                             style={[
                               styles.timeOptionText,
-                              { fontSize: sizes.timeOptionFontSize, color: draftDate.getMinutes() === minute ? theme?.buttonTextColorPrimary : theme?.textColor },
+                              { fontSize: sizes.timeOptionFontSize, color: draftDate.getUTCMinutes() === minute ? theme?.buttonTextColorPrimary : theme?.textColor },
                             ]}
                           >
                             {pad(minute)}

@@ -40,6 +40,57 @@ export const toLocalDateTimeString = (date) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 };
 
+// A "wall date" is a Date whose UTC fields hold the clock time of some zone, so
+// calendar math isn't affected by the device's zone or its DST gaps.
+export const toWallDate = (instant, timeZone) => {
+  const date = new Date(instant);
+  try {
+    const formatted = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).format(date);
+    const [month, day, year, hour, minute, second] = formatted.match(/\d+/g).map(Number);
+    // Some engines print midnight as "24".
+    return new Date(Date.UTC(year, month - 1, day, hour % 24, minute, second));
+  } catch (_error) {
+    // Unknown zone: fall back to the device's.
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  }
+};
+
+export const parseLocalDateTime = (localDateTime) => {
+  const match = String(localDateTime || '').match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (!match) return null;
+  const [, year, month, day, hour, minute, second = 0] = match.map((part) => part && Number(part));
+  return new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+};
+
+// Turns a clock time in `timeZone` into what the API takes: the moment
+// (`value`, ISO with "Z") and the same moment as that zone's local string.
+export const wallDateToZonedValue = (wallDate, timeZone) => {
+  const wall = wallDate.getTime();
+  const offsetAt = (time) => toWallDate(time, timeZone).getTime() - Math.floor(time / 1000) * 1000;
+  // The second pass covers a DST change between the guess and the answer.
+  const instant = new Date(wall - offsetAt(wall - offsetAt(wall)));
+  return {
+    value: instant.toISOString(),
+    // Re-read from the moment: a time skipped by DST doesn't exist as chosen.
+    localDateTime: toWallDate(instant, timeZone).toISOString().slice(0, 19),
+  };
+};
+
+// Keeps the clock time a field shows and reads it in another zone.
+export const moveToTimezone = (value, localValue, fromZone, toZone) => {
+  const wall = parseLocalDateTime(localValue) ?? (value ? toWallDate(value, fromZone) : null);
+  return wall ? wallDateToZonedValue(wall, toZone) : null;
+};
+
 export const formatDisplayDateTime = (date, includeTime = true) => {
   const d = date instanceof Date ? date : new Date(date);
   const pad = (v) => String(v).padStart(2, '0');

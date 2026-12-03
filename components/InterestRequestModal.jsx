@@ -20,6 +20,7 @@ import BaseActionModal from './BaseActionModal';
 import PaymentFlowStep from './PaymentFlowStep';
 import PaymentLegalNotice from './PaymentLegalNotice';
 import CustomDateTimeInput from './ui/CustomDateTimeInput';
+import { moveToTimezone } from '../utils/datetimeTimezone';
 
 // в”Ђв”Ђв”Ђ Internal Helper Components (Defined outside to prevent focus loss) в”Ђв”Ђв”Ђ
 
@@ -346,8 +347,19 @@ const InterestRequestModal = ({
     setFieldErrors(prev => ({ ...prev, date: false }));
   };
 
+  // Both fields keep the clock time they show; the moments follow the new zone.
   const handleTimezoneChange = (timezone) => {
-    setFormData(prev => ({ ...prev, sourceTimezone: timezone }));
+    setFormData(prev => {
+      if (timezone === prev.sourceTimezone) return prev;
+      const start = moveToTimezone(prev.startDate, prev.startLocal, prev.sourceTimezone, timezone);
+      const end = moveToTimezone(prev.endDate, prev.endLocal, prev.sourceTimezone, timezone);
+      return {
+        ...prev,
+        ...(start && { startDate: start.value, startLocal: start.localDateTime }),
+        ...(end && { endDate: end.value, endLocal: end.localDateTime }),
+        sourceTimezone: timezone,
+      };
+    });
   };
 
   const handleBackToForm = () => {

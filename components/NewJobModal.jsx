@@ -38,7 +38,7 @@ import CustomExperiencePicker from './ui/CustomExperiencePicker';
 import { formatCurrency } from '../utils/currency_formatter';
 import { logError, logWarn } from '../utils/log_util';
 import CustomTextInput from './ui/CustomTextInput';
-import { getDeviceTimezone } from '../utils/datetimeTimezone';
+import { getDeviceTimezone, moveToTimezone } from '../utils/datetimeTimezone';
 import ImageViewerModal from './ui/ImageViewerModal';
 import PublishStatusModal from './PublishStatusModal';
 import AppHeading from './ui/AppHeading';
@@ -60,7 +60,9 @@ async function editJobById(jobId, updates, session) {
 
     if (!response.ok) {
       const errorData = await response.json();
-      throw new Error(errorData.error || 'Error updating job');
+      const error = new Error(errorData.error || 'Error updating job');
+      error.code = errorData.code;
+      throw error;
     }
 
     const updatedJob = await response.json();
@@ -124,6 +126,20 @@ async function createNewJob(jobData, session, openWebView, updateJobsList, payme
   // }
 }
 
+// Compares the fields that go through moderation (description/images),
+// treating a missing value the same as the empty one the form shows for it.
+function isSameModeratedValue(field, a, b) {
+  const normalize = (value) => value ?? (field === 'images' ? [] : '');
+  return JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
+}
+
+// Job dates are compared as moments, not strings ("+00:00" and ".000Z" are the
+// same time), down to the minute so seconds dropped by the form aren't a change.
+// Only for values with an offset/"Z" — not startLocal/endLocal.
+const toMinute = (value) =>
+  value ? Math.floor(new Date(value).getTime() / 60000) : null;
+const sameDate = (a, b) => toMinute(a) === toMinute(b);
+
 // варианты статусов и цены
 const STATUS_OPTIONS = {
   normal: { i18n: 'default', default: 'Default' },
@@ -155,7 +171,7 @@ export default function NewJobModal({
   const { tField } = useLocalization(languageController.current);
   const { width, height, isLandscape, effectiveSidebarWidth = 0 } = useWindowInfo();
   const { t } = useTranslation();
-  const { showError } = useNotification();
+  const { showError, showWarning } = useNotification();
   const isRTL = languageController.isRTL;
   const isWebLandscape = Platform.OS === 'web' && isLandscape;
   const isAndroid = Platform.OS === 'android';
@@ -358,6 +374,8 @@ export default function NewJobModal({
   const [sourceTimezone, setSourceTimezone] = useState(
     editDraft.source_timezone ?? initialJob?.source_timezone ?? initialJob?.sourceTimezone ?? getDeviceTimezone()
   );
+  // The zone the form opened with, to tell whether the user picked another one.
+  const [initialTimezone] = useState(sourceTimezone);
   const [jobType, setJobType] = useState('normal');
   const selectedOption =
     jobsController.products.find((o) => o.type === jobType) ||
@@ -519,6 +537,37 @@ export default function NewJobModal({
 
   const { openWebView } = useWebView();
 
+  // Changes held back until the creator confirms that saving them returns the
+  // job to "Published".
+  const [pendingPublishChanges, setPendingPublishChanges] = useState(null);
+
+  const submitJobChanges = async (jobChanges) => {
+    setAppLoading(true);
+    try {
+      await editJobById(currentJobId, jobChanges, session);
+      // The PATCH response lacks resolved type/subType, responses and creator
+      // data, so the job is re-fetched instead of merging it locally.
+      await jobsController.reloadCreator();
+      redirectToWaiting?.();
+    } catch (err) {
+      if (err.code === 'JOB_IN_MODERATION') {
+        showWarning(t('newJob.jobInModeration'));
+        closeModal?.();
+        await jobsController.reloadCreator();
+      } else {
+        showError(t('errors.unexpected_error'));
+      }
+    } finally {
+      setAppLoading(false);
+    }
+  };
+
+  const confirmPublishChanges = () => {
+    const jobChanges = pendingPublishChanges;
+    setPendingPublishChanges(null);
+    if (jobChanges) submitJobChanges(jobChanges);
+  };
+
   // Функция для получения ID типа по ключу
   const getTypeIdByKey = (typeKey) => {
     if (!typeKey || !jobTypesController.jobTypesWithSubtypes) return null;
@@ -574,13 +623,18 @@ export default function NewJobModal({
     if (editMode && currentJobId) {
       const jobChanges = {};
 
-      if (type !== initialJob.type) jobChanges.type = getTypeIdByKey(type);
-      if (subType !== initialJob.subType)
+      // The form holds keys, while the job carries resolved {id, key} objects.
+      if (type !== initialJob.type?.key) jobChanges.type = getTypeIdByKey(type);
+      if (subType !== initialJob.subType?.key)
         jobChanges.subType = getSubTypeIdByKey(subType);
-      if (description !== initialJob.description)
-        jobChanges.description = description;
-      if (JSON.stringify(images) !== JSON.stringify(initialJob.images))
-        jobChanges.images = images;
+      // description/images are compared with what the form was filled from (the
+      // draft, if it has the field), so an untouched rejected draft isn't
+      // sent to moderation again.
+      const formValues = { description, images };
+      Object.entries(formValues).forEach(([field, value]) => {
+        const shown = field in editDraft ? editDraft[field] : initialJob[field];
+        if (!isSameModeratedValue(field, value, shown)) jobChanges[field] = value;
+      });
       if (price !== initialJob.price) jobChanges.price = price;
       // if (location !== initialJob.location) jobChanges.location = location;
       // New comparison for location object
@@ -589,43 +643,43 @@ export default function NewJobModal({
       // сравнение дат (если обе существуют и разные)
       if (experience !== initialJob.experience)
         jobChanges.experience = experience;
-      if (
-        effStartDateTime &&
-        new Date(effStartDateTime).toISOString() !== initialJob.startDateTime
-      ) {
-        jobChanges.startDateTime = new Date(effStartDateTime).toISOString();
+      // Uses the form's own dates, not the eff* copies: a job may keep only one
+      // date, and copying it into the other would count as a real change.
+      const startChanged =
+        !!startDateTime && !sameDate(startDateTime, initialJob.startDateTime);
+      const endChanged =
+        !!endDateTime && !sameDate(endDateTime, initialJob.endDateTime);
+      // The local value travels only together with its date: the server reads it
+      // first, so on its own it could move an otherwise unchanged date.
+      if (startChanged) {
+        jobChanges.startDateTime = new Date(startDateTime).toISOString();
+        if (startLocal) jobChanges.startLocal = startLocal;
       }
-      if (
-        effEndDateTime &&
-        new Date(effEndDateTime).toISOString() !== initialJob.endDateTime
-      ) {
-        jobChanges.endDateTime = new Date(effEndDateTime).toISOString();
+      if (endChanged) {
+        jobChanges.endDateTime = new Date(endDateTime).toISOString();
+        if (endLocal) jobChanges.endLocal = endLocal;
       }
-      if (effStartLocal && effStartLocal !== (initialJob.startLocal || initialJob.start_local)) {
-        jobChanges.startLocal = effStartLocal;
+      // A changed date must come with the zone shown in the form (the server
+      // can't read it otherwise); without one, only a zone the user picked.
+      if (startChanged || endChanged || sourceTimezone !== initialTimezone) {
+        jobChanges.source_timezone = sourceTimezone || getDeviceTimezone();
       }
-      if (effEndLocal && effEndLocal !== (initialJob.endLocal || initialJob.end_local)) {
-        jobChanges.endLocal = effEndLocal;
-      }
-      if (sourceTimezone && sourceTimezone !== (initialJob.source_timezone || initialJob.sourceTimezone)) {
-        jobChanges.source_timezone = sourceTimezone;
-      }
-      setAppLoading(true);
-
-      if (Object.keys(jobChanges).length > 0) {
-        editJobById(currentJobId, jobChanges, session)
-          .then(() => {
-            jobsController.reloadCreator();
-            setAppLoading(false);
-            redirectToWaiting?.();
-          })
-          .catch((err) => {
-            setAppLoading(false);
-            showError(t('errors.unexpected_error'));
-          });
-      } else {
-        setAppLoading(false);
+      if (Object.keys(jobChanges).length === 0) {
         redirectToWaiting?.();
+        return;
+      }
+
+      const willBePublished =
+        initialJob.status === 'update_requires_editing' &&
+        Object.keys(editDraft).length > 0 &&
+        Object.entries(formValues).every(([field, value]) =>
+          isSameModeratedValue(field, value, initialJob[field])
+        );
+
+      if (willBePublished) {
+        setPendingPublishChanges(jobChanges);
+      } else {
+        submitJobChanges(jobChanges);
       }
     } else {
       const newJob = {
@@ -690,6 +744,22 @@ export default function NewJobModal({
     setEndDateTime(nextValue);
     if (meta?.localDateTime) setEndLocal(meta.localDateTime);
     if (meta?.timezone) setSourceTimezone(meta.timezone);
+  };
+
+  // Both fields keep the clock time they show; the moments follow the new zone.
+  const handleTimezoneChange = (timezone) => {
+    if (timezone === sourceTimezone) return;
+    const start = moveToTimezone(startDateTime, startLocal, sourceTimezone, timezone);
+    const end = moveToTimezone(endDateTime, endLocal, sourceTimezone, timezone);
+    if (start) {
+      setStartDateTime(start.value);
+      setStartLocal(start.localDateTime);
+    }
+    if (end) {
+      setEndDateTime(end.value);
+      setEndLocal(end.localDateTime);
+    }
+    setSourceTimezone(timezone);
   };
 
   const handleImageAdd = async (uris) => {
@@ -1251,7 +1321,7 @@ export default function NewJobModal({
             maxValue={endDateTime}
             maxErrorMessage={t('dateTimePicker.start_after_end')}
             timezone={sourceTimezone}
-            onTimezoneChange={setSourceTimezone}
+            onTimezoneChange={handleTimezoneChange}
           />
         ) : (
           <DateTimeInputDouble
@@ -1268,7 +1338,7 @@ export default function NewJobModal({
             maxValue={endDateTime}
             maxErrorMessage={t('dateTimePicker.start_after_end')}
             timezone={sourceTimezone}
-            onTimezoneChange={setSourceTimezone}
+            onTimezoneChange={handleTimezoneChange}
           />
         )}
         {Platform.OS !== 'android' ? (
@@ -1287,7 +1357,7 @@ export default function NewJobModal({
             minValue={startDateTime}
             minErrorMessage={t('dateTimePicker.end_before_start')}
             timezone={sourceTimezone}
-            onTimezoneChange={setSourceTimezone}
+            onTimezoneChange={handleTimezoneChange}
           />
         ) : (
           <DateTimeInputDouble
@@ -1304,7 +1374,7 @@ export default function NewJobModal({
             minValue={startDateTime}
             minErrorMessage={t('dateTimePicker.end_before_start')}
             timezone={sourceTimezone}
-            onTimezoneChange={setSourceTimezone}
+            onTimezoneChange={handleTimezoneChange}
           />
         )}
       </View>
@@ -1925,7 +1995,7 @@ export default function NewJobModal({
                             maxValue={endDateTime}
                             maxErrorMessage={t('dateTimePicker.start_after_end')}
                             timezone={sourceTimezone}
-                            onTimezoneChange={setSourceTimezone}
+                            onTimezoneChange={handleTimezoneChange}
                           />
                         ) : (
                           <DateTimeInputDouble
@@ -1942,7 +2012,7 @@ export default function NewJobModal({
                             maxValue={endDateTime}
                             maxErrorMessage={t('dateTimePicker.start_after_end')}
                             timezone={sourceTimezone}
-                            onTimezoneChange={setSourceTimezone}
+                            onTimezoneChange={handleTimezoneChange}
                           />
                         )}
                       </View>
@@ -1979,7 +2049,7 @@ export default function NewJobModal({
                             minValue={startDateTime}
                             minErrorMessage={t('dateTimePicker.end_before_start')}
                             timezone={sourceTimezone}
-                            onTimezoneChange={setSourceTimezone}
+                            onTimezoneChange={handleTimezoneChange}
                           />
                         ) : (
                           <DateTimeInputDouble
@@ -1996,7 +2066,7 @@ export default function NewJobModal({
                             minValue={startDateTime}
                             minErrorMessage={t('dateTimePicker.end_before_start')}
                             timezone={sourceTimezone}
-                            onTimezoneChange={setSourceTimezone}
+                            onTimezoneChange={handleTimezoneChange}
                           />
                         )}
                       </View>
@@ -2162,6 +2232,12 @@ export default function NewJobModal({
           </TouchableOpacity>
         </View>
       </Modal> */}
+      <ConfirmModal
+        visible={pendingPublishChanges !== null}
+        title={t('newJob.willBePublished')}
+        onCancel={() => setPendingPublishChanges(null)}
+        onConfirm={confirmPublishChanges}
+      />
       {/* jobType PICKER MODAL */}
       <PublishStatusModal
         visible={statusModalVisible}
