@@ -100,6 +100,7 @@ export default function AppScreen() {
         style={[
           styles.tabContainer,
           { marginVertical: sizes.tabContainerMarginVertical },
+          !isSideMenu && styles.bottomTab,
           isSub && styles.subTab,
           isSideMenu && {
             flexDirection: isRTL ? 'row-reverse' : 'row',
@@ -150,7 +151,7 @@ export default function AppScreen() {
                 },
               ]
           }
-          numberOfLines={1}
+          numberOfLines={isSideMenu ? 1 : 2}
           ellipsizeMode='tail'
           maxFontSizeMultiplier={1.25}
         >
@@ -249,6 +250,11 @@ const styles = StyleSheet.create({
   tabContainer: {
     alignItems: 'center',
   },
+  // Equal-width columns, so long labels wrap instead of running into each other.
+  bottomTab: {
+    flex: 1,
+    paddingHorizontal: 2,
+  },
   subTab: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -256,5 +262,7 @@ const styles = StyleSheet.create({
   icon: {
     resizeMode: 'contain',
   },
-  tabTextBottom: {},
+  tabTextBottom: {
+    textAlign: 'center',
+  },
 });
