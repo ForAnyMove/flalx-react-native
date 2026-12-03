@@ -1,4 +1,5 @@
 import { logError, logInfo, logWarn } from "../../utils/log_util";
+import { getSessionToken } from "../auth/authStorage";
 
 // Must comfortably undercut typical proxy/load-balancer idle timeouts (AWS
 // ALB/nginx/Heroku router defaults are commonly 60s) — this is the likely
@@ -12,11 +13,17 @@ const HEARTBEAT_INTERVAL_MS = 25000;
 const STALE_TIMEOUT_MS = 60000;
 const RECONNECT_BASE_DELAY_MS = 1000;
 const RECONNECT_MAX_DELAY_MS = 30000;
+// Server close code for a rejected session token — retrying with the same
+// credentials would just loop.
+const UNAUTHORIZED_CLOSE_CODE = 4401;
 
-function buildWsUrl(userId, serverUrl) {
+// Without a token (production web) the backend authenticates the handshake by
+// the `app_session` cookie, which requires the same (sub)domain.
+function buildWsUrl(sessionToken, serverUrl) {
   const isSecure = /^https:\/\//.test(serverUrl) || /^wss:\/\//.test(serverUrl);
   const host = serverUrl.replace(/^https?:\/\//, '').replace(/^wss?:\/\//, '');
-  return `${isSecure ? 'wss' : 'ws'}://${host}/?userId=${userId}`;
+  const query = sessionToken ? `?token=${encodeURIComponent(sessionToken)}` : '';
+  return `${isSecure ? 'wss' : 'ws'}://${host}/${query}`;
 }
 
 /**
@@ -34,9 +41,10 @@ function buildWsUrl(userId, serverUrl) {
  * traffic (see the interval comment above).
  *
  * Reconnects with exponential backoff (1s → 30s cap, no jitter) on any
- * close/error/detected-stale event, until `disconnect()` is called.
+ * close/error/detected-stale event, until `disconnect()` is called — except a
+ * 4401 close (session token rejected), which stops reconnecting.
  */
-export function connectWebSocket({ userId, serverUrl, onMessage, onStatusChange }) {
+export function connectWebSocket({ serverUrl, onMessage, onStatusChange }) {
   let ws = null;
   let heartbeatTimer = null;
   let reconnectTimer = null;
@@ -85,11 +93,15 @@ export function connectWebSocket({ userId, serverUrl, onMessage, onStatusChange 
     }, HEARTBEAT_INTERVAL_MS);
   };
 
-  const connect = () => {
+  const connect = async () => {
     if (stopped) return;
     clearReconnectTimer();
-    const wsUrl = buildWsUrl(userId, serverUrl);
-    logInfo(`Connecting to WebSocket at ${wsUrl}`);
+    // Read on every attempt so a reconnect always uses the current token.
+    const sessionToken = await getSessionToken();
+    if (stopped) return; // disconnect() may have run while reading the token
+    const wsUrl = buildWsUrl(sessionToken, serverUrl);
+    // Never log wsUrl — it carries the session token.
+    logInfo(`Connecting to WebSocket at ${serverUrl}`);
     ws = new WebSocket(wsUrl);
 
     ws.onopen = () => {
@@ -112,10 +124,14 @@ export function connectWebSocket({ userId, serverUrl, onMessage, onStatusChange 
       onMessage(data);
     };
 
-    ws.onclose = () => {
+    ws.onclose = (event) => {
       logInfo('WebSocket disconnected');
       clearHeartbeat();
       onStatusChange?.(false);
+      if (event?.code === UNAUTHORIZED_CLOSE_CODE) {
+        logWarn('WebSocket session token rejected (4401) — not reconnecting');
+        return;
+      }
       scheduleReconnect();
     };
 

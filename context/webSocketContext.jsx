@@ -68,14 +68,15 @@ export const WebSocketProvider = ({ children }) => {
   const handleMessageReceivedRef = useRef(null);
 
   useEffect(() => {
-    if (!session || !user.current?.id || !session.serverURL) return;
+    // session.status is true only once nextStep is 'authenticated', i.e. after
+    // the MFA code has been entered when MFA is enabled.
+    if (!session?.status || !user.current?.id || !session.serverURL) return;
 
     // connectWebSocket now owns its own heartbeat + auto-reconnect lifecycle
     // (see src/services/webSocketService.js) — this effect just needs to
     // hand it a fresh connection and tear it down on cleanup, no manual
     // readyState/handler juggling needed here anymore.
     wsRef.current = connectWebSocket({
-      userId: user.current?.id,
       serverUrl: session.serverURL,
       onMessage: (data) => handleMessageReceivedRef.current?.(data),
       onStatusChange: (isConnected) => setConnected(isConnected),
@@ -85,7 +86,7 @@ export const WebSocketProvider = ({ children }) => {
       wsRef.current?.disconnect();
       wsRef.current = null;
     };
-  }, [session?.serverURL, user.current?.id]);
+  }, [session?.status, session?.serverURL, user.current?.id]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
