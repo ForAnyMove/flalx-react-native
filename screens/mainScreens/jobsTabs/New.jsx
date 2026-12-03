@@ -13,7 +13,6 @@ import {
 import { jobImages } from '../../../constants/jobImages';
 import JobTypeSelector from '../../../components/JobTypeSelector';
 import SearchPanel from '../../../components/SearchPanel';
-import CustomSwitch from '../../../components/ui/CustomSwitch';
 import { useComponentContext } from '../../../context/globalAppContext';
 import { useWindowInfo } from '../../../context/windowContext';
 import { useTranslation } from 'react-i18next';
@@ -36,7 +35,6 @@ export default function NewScreen({
     geolocationController,
     user,
     jobTypesController,
-    newJobNotificationsController,
   } = useComponentContext();
   const openJobDetail = useJobDetailNavigation({ setCurrentJobId, setShowJobModalVisible, setJobModalStatus, setJobStatusInfo });
   const { tField } = useLocalization(languageController.current);
@@ -98,10 +96,6 @@ export default function NewScreen({
       refreshBtnIcon: isWebLandscape ? web(16) : mobile(16),
       refreshBtnGap: isWebLandscape ? web(12) : mobile(12),
       textContentPaddingVertical: isWebLandscape ? web(10) : mobile(10),
-      switchWidth: isWebLandscape ? web(46) : mobile(46),
-      switchHeight: isWebLandscape ? web(26) : mobile(26),
-      switchCircleSize: isWebLandscape ? web(18) : mobile(18),
-      switchPadding: isWebLandscape ? web(4) : mobile(4),
     };
   }, [width, height, isWebLandscape]);
 
@@ -288,42 +282,6 @@ export default function NewScreen({
             </>
           )}
         </TouchableOpacity>
-        {user?.current?.account_type === 'business' && (
-          <View
-            style={{
-              flexDirection: isRTL ? 'row-reverse' : 'row',
-              alignItems: 'center',
-              height: sizes.refreshBtnHeight,
-              paddingHorizontal: sizes.refreshBtnPaddingHorizontal * 0.75,
-              borderRadius: sizes.refreshBtnBorderRadius,
-              borderWidth: 1,
-              borderColor: themeController.current?.buttonColorSecondaryDefault,
-              backgroundColor: themeController.current?.backgroundColor,
-              gap: sizes.refreshBtnGap / 2,
-            }}
-          >
-            <Text
-              style={{
-                color: themeController.current?.textColor,
-                fontSize: sizes.refreshBtnFont,
-                fontFamily: 'Rubik-Medium',
-              }}
-            >
-              {t('settings.available', { defaultValue: 'Available' })}
-            </Text>
-            <CustomSwitch
-              value={newJobNotificationsController.enabled}
-              onValueChange={newJobNotificationsController.toggle}
-              disabled={newJobNotificationsController.loading}
-              accessibilityLabel={t('settings.available', { defaultValue: 'Available' })}
-              label={t('settings.available', { defaultValue: 'Available' })}
-              width={sizes.switchWidth}
-              height={sizes.switchHeight}
-              circleSize={sizes.switchCircleSize}
-              padding={sizes.switchPadding}
-            />
-          </View>
-        )}
       </View>
       <View>
         <JobTypeSelector

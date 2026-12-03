@@ -36,6 +36,7 @@ export default function Settings() {
     geolocationController,
     user,
     newJobNotificationsController,
+    notificationSettingsController,
   } = useComponentContext();
   const { showError, showInfo } = useNotification();
   const { height, isLandscape } = useWindowInfo();
@@ -267,6 +268,64 @@ export default function Settings() {
               padding={sizes.switchPadding}
             />
           </View>
+        </View>
+
+        {/* Break Line */}
+        <View
+          style={[
+            styles.breakLine,
+            {
+              backgroundColor: themeController.current?.breakLineColor,
+              marginVertical: sizes.rowGap,
+            },
+          ]}
+        />
+
+        {/* Notifications */}
+        <AppHeading
+          level={2}
+          style={{
+            width: sizes.rowsWidth,
+            alignSelf: sizes.rowsAlign,
+            fontSize: sizes.btnFont,
+            fontFamily: 'Rubik-SemiBold',
+            color: themeController.current?.textColor,
+            textAlign: isRTL ? 'right' : 'left',
+            marginTop: sizes.switchMargin,
+          }}
+        >
+          {t('settings.notifications')}
+        </AppHeading>
+        <View style={[rowStyle, { marginVertical: sizes.switchMargin }]}>
+          <View
+            style={[
+              styles.switchRow,
+              {
+                width: isWebLandscape ? '47%' : '100%',
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+              },
+            ]}
+          >
+            <Text
+              style={{
+                color: themeController.current?.unactiveTextColor,
+                fontSize: sizes.baseFont,
+              }}
+            >
+              {t('settings.all_notifications')}
+            </Text>
+            <CustomSwitch
+              value={notificationSettingsController.enabled}
+              onValueChange={notificationSettingsController.toggle}
+              disabled={notificationSettingsController.loading}
+              accessibilityLabel={t('settings.all_notifications')}
+              label={t('settings.all_notifications')}
+              width={sizes.switchWidth}
+              height={sizes.switchHeight}
+              circleSize={sizes.switchCircleSize}
+              padding={sizes.switchPadding}
+            />
+          </View>
 
           {isBusiness && (
             <View
@@ -282,16 +341,17 @@ export default function Settings() {
                 style={{
                   color: themeController.current?.unactiveTextColor,
                   fontSize: sizes.baseFont,
+                  opacity: notificationSettingsController.enabled ? 1 : 0.6,
                 }}
               >
-                {t('settings.available', { defaultValue: 'Available' })}
+                {t('settings.new_job_alerts')}
               </Text>
               <CustomSwitch
                 value={newJobNotificationsController.enabled}
                 onValueChange={newJobNotificationsController.toggle}
-                disabled={newJobNotificationsController.loading}
-                accessibilityLabel={t('settings.available', { defaultValue: 'Available' })}
-                label={t('settings.available', { defaultValue: 'Available' })}
+                disabled={!notificationSettingsController.enabled || newJobNotificationsController.loading}
+                accessibilityLabel={t('settings.new_job_alerts')}
+                label={t('settings.new_job_alerts')}
                 width={sizes.switchWidth}
                 height={sizes.switchHeight}
                 circleSize={sizes.switchCircleSize}

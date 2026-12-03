@@ -15,6 +15,7 @@ import couponsManager from '../managers/couponsManager';
 import { logError } from '../utils/log_util';
 import paymentsManager from '../managers/paymentsManager';
 import newJobNotificationsManager from '../managers/newJobNotificationsManager';
+import notificationSettingsManager from '../managers/notificationSettingsManager';
 
 const ComponentContext = createContext();
 
@@ -42,6 +43,7 @@ export const ComponentProvider = ({ children }) => {
   const couponsManagerController = couponsManager({ session });
   const paymentsManagerController = paymentsManager({ session });
   const newJobNotificationsController = newJobNotificationsManager({ session, user });
+  const notificationSettingsController = notificationSettingsManager({ session, user });
 
   const { registerControl, forgotPassControl } = authTabsManager();
 
@@ -133,6 +135,7 @@ export const ComponentProvider = ({ children }) => {
         couponsManagerController,
         paymentsManagerController,
         newJobNotificationsController,
+        notificationSettingsController,
       }}
     >
       {children}
