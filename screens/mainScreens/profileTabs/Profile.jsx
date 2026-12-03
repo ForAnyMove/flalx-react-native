@@ -838,7 +838,7 @@ export default function Profile() {
             >
               <TouchableOpacity
                 onPress={() => {
-                  handleUpdateUserData({});
+                  setEditingFields({});
                   setBaseInfoEditMode(false);
                 }}
                 style={[
@@ -877,6 +877,7 @@ export default function Profile() {
                     return;
                   }
                   handleUpdateUserData(editingFields);
+                  setEditingFields({});
                   setBaseInfoEditMode(false);
                 }}
                 style={[
@@ -1889,6 +1890,12 @@ function InfoField({
   const { themeController } = useComponentContext();
   const { t } = useTranslation();
   const [currentValue, setCurrentValue] = useState(value);
+
+  // Each edit session starts from the saved value, so text discarded via Cancel
+  // doesn't reappear in the input.
+  useEffect(() => {
+    if (editMode) setCurrentValue(value);
+  }, [editMode]);
 
   // const handleSave = () => {
   //   changeInfo(currentValue);
