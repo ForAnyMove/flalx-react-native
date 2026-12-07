@@ -480,20 +480,29 @@ export default function Settings() {
         </View>
       </ScrollView>
 
-      {/* Bottom Icons + Text — фиксируем у нижнего края в альбомном вебе */}
+      {/* Bottom Icons + Text — фиксируем у нижнего края; в портретной версии выносим в угол поверх ScrollView */}
       <View
+        pointerEvents={isWebLandscape ? 'auto' : 'none'}
         style={[
           styles.bottomRow,
-          {
-            flexDirection: isRTL ? 'row-reverse' : 'row',
-            position: isWebLandscape ? 'absolute' : 'relative',
-            bottom: sizes.bottomInset,
-            left: sizes.containerPadding,
-            right: sizes.containerPadding,
-            marginTop: sizes.rowGap,
-          },
-          isWebLandscape && { justifyContent: 'flex-start' },
-          isWebLandscape && { alignSelf: isRTL ? 'flex-end' : 'flex-start' },
+          isWebLandscape
+            ? {
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+                position: 'absolute',
+                bottom: sizes.bottomInset,
+                left: sizes.containerPadding,
+                right: sizes.containerPadding,
+                marginTop: sizes.rowGap,
+                justifyContent: 'flex-start',
+                alignSelf: isRTL ? 'flex-end' : 'flex-start',
+              }
+            : {
+                position: 'absolute',
+                bottom: sizes.bottomInset,
+                ...(isRTL
+                  ? { right: sizes.containerPaddingHorizontal }
+                  : { left: sizes.containerPaddingHorizontal }),
+              },
         ]}
       >
         <View
@@ -504,7 +513,7 @@ export default function Settings() {
             }
           }
         >
-          <Text
+          {/* <Text
             style={[
               styles.bottomText,
               {
@@ -527,7 +536,7 @@ export default function Settings() {
             ]}
           >
             {t('settings.just_cheer')}
-          </Text>
+          </Text> */}
           <Text
             style={[
               styles.versionText,

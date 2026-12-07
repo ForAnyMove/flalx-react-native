@@ -196,24 +196,28 @@ const AddProfessionModal = ({ visible, onClose, onSubmit }) => {
       fontSize: sizes.buttonFontSize,
     },
     uploadRow: {
-      height: sizes.uploadRowHeight,
+      minHeight: sizes.uploadRowHeight,
       width: sizes.uploadRowWidth,
       backgroundColor: themeController.current?.formInputBackground,
       borderRadius: sizes.borderRadius,
       flexDirection: isRTL ? 'row-reverse' : 'row',
       alignItems: 'center',
       paddingHorizontal: sizes.uploadRowPaddingH,
+      paddingVertical: sizes.crossSpace,
       justifyContent: 'space-between',
       marginBottom: sizes.uploadRowMarginBottom,
     },
     uploadRowInfo: {
+      flex: 1,
       flexDirection: isRTL ? 'row-reverse' : 'row',
       alignItems: 'center',
     },
     uploadText: {
+      flex: 1,
       fontSize: sizes.uploadTextSize,
       color: themeController.current?.textColor,
       marginHorizontal: sizes.textMarginH,
+      textAlign: isRTL ? 'right' : 'left',
     },
     imageGrid: {
       // Order is handled in JS (renderImageGrid reverses the array for RTL)

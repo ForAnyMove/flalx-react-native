@@ -388,131 +388,131 @@ const RegisterProfessionModal = ({ visible, onClose, onRequestDone, onBack }) =>
                 role="dialog"
                 aria-modal="true"
               >
-            {isSubmitted ? (
-              <>
-                <View style={styles.successContainer}>
-                  <View style={styles.successIconContainer}>
-                    <Image
-                      source={icons.checkDefault}
+                {isSubmitted ? (
+                  <>
+                    <View style={styles.successContainer}>
+                      <View style={styles.successIconContainer}>
+                        <Image
+                          source={icons.checkDefault}
+                          style={{
+                            width: sizes.successIconSize,
+                            height: sizes.successIconSize,
+                          }}
+                          accessible={false}
+                          aria-hidden={true}
+                        />
+                      </View>
+                      <AppHeading level={2} style={styles.successTitle}>
+                        {t('professions.register_modal.success_title')}
+                      </AppHeading>
+                      <Text style={styles.successDescription}>
+                        {t('professions.register_modal.success_description')}
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.okButton}
+                        onPress={handleClose}
+                        accessible={true}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('professions.register_modal.ok_button')}
+                      >
+                        <Text style={styles.okButtonText}>
+                          {t('professions.register_modal.ok_button')}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                    <TouchableOpacity
+                      onPress={handleClose}
                       style={{
-                        width: sizes.successIconSize,
-                        height: sizes.successIconSize,
+                        position: 'absolute',
+                        top: sizes.crossSpace,
+                        right: sizes.crossSpace,
                       }}
-                      accessible={false}
-                      aria-hidden={true}
-                    />
-                  </View>
-                  <AppHeading level={2} style={styles.successTitle}>
-                    {t('professions.register_modal.success_title')}
-                  </AppHeading>
-                  <Text style={styles.successDescription}>
-                    {t('professions.register_modal.success_description')}
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.okButton}
-                    onPress={handleClose}
-                    accessible={true}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('professions.register_modal.ok_button')}
-                  >
-                    <Text style={styles.okButtonText}>
-                      {t('professions.register_modal.ok_button')}
+                      accessible={true}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('common.close', { defaultValue: 'סגור' })}
+                      hitSlop={ACCESSIBILITY_HIT_SLOP}
+                    >
+                      <Image source={icons.cross} style={styles.crossIcon} accessible={false} aria-hidden={true} />
+                    </TouchableOpacity>
+                  </>
+                ) : (
+                  <>
+                    <View style={styles.header}>
+                      <AppHeading level={2} style={styles.title}>
+                        {t('professions.register_modal.title')}
+                      </AppHeading>
+                    </View>
+                    <TouchableOpacity
+                      onPress={handleClose}
+                      style={{
+                        position: 'absolute',
+                        top: sizes.crossSpace,
+                        right: sizes.crossSpace,
+                      }}
+                      accessible={true}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('common.close', { defaultValue: 'סגור' })}
+                      hitSlop={ACCESSIBILITY_HIT_SLOP}
+                    >
+                      <Image source={icons.cross} style={styles.crossIcon} accessible={false} aria-hidden={true} />
+                    </TouchableOpacity>
+
+                    <Text style={styles.description}>
+                      {t('professions.register_modal.description')}
                     </Text>
-                  </TouchableOpacity>
-                </View>
-                <TouchableOpacity
-                  onPress={handleClose}
-                  style={{
-                    position: 'absolute',
-                    top: sizes.crossSpace,
-                    right: sizes.crossSpace,
-                  }}
-                  accessible={true}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('common.close', { defaultValue: 'סגור' })}
-                  hitSlop={ACCESSIBILITY_HIT_SLOP}
-                >
-                  <Image source={icons.cross} style={styles.crossIcon} accessible={false} aria-hidden={true} />
-                </TouchableOpacity>
-              </>
-            ) : (
-              <>
-                <View style={styles.header}>
-                  <AppHeading level={2} style={styles.title}>
-                    {t('professions.register_modal.title')}
-                  </AppHeading>
-                </View>
-                <TouchableOpacity
-                  onPress={handleClose}
-                  style={{
-                    position: 'absolute',
-                    top: sizes.crossSpace,
-                    right: sizes.crossSpace,
-                  }}
-                  accessible={true}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('common.close', { defaultValue: 'סגור' })}
-                  hitSlop={ACCESSIBILITY_HIT_SLOP}
-                >
-                  <Image source={icons.cross} style={styles.crossIcon} accessible={false} aria-hidden={true} />
-                </TouchableOpacity>
 
-                <Text style={styles.description}>
-                  {t('professions.register_modal.description')}
-                </Text>
+                    <AutocompletePicker
+                      label={t('professions.register_modal.profession_label')}
+                      placeholder={t(
+                        'professions.register_modal.profession_placeholder'
+                      )}
+                      setValue={applySelectedType}
+                      options={jobTypesOptions}
+                      onValueChange={applySelectedType}
+                      selectedValue={type}
+                      value={type}
+                      isRTL={isRTL}
+                      containerStyle={{
+                        marginBottom: sizes.inputGap,
+                        width: sizes.inputWidth,
+                      }}
+                      arrowIcon={true}
+                      allowCustomText={true}
+                    />
 
-                <AutocompletePicker
-                  label={t('professions.register_modal.profession_label')}
-                  placeholder={t(
-                    'professions.register_modal.profession_placeholder'
-                  )}
-                  setValue={applySelectedType}
-                  options={jobTypesOptions}
-                  onValueChange={applySelectedType}
-                  selectedValue={type}
-                  value={type}
-                  isRTL={isRTL}
-                  containerStyle={{
-                    marginBottom: sizes.inputGap,
-                    width: sizes.inputWidth,
-                  }}
-                  arrowIcon={true}
-                  allowCustomText={true}
-                />
+                    <View style={styles.inputContainer}>
+                      <Text style={styles.label}>
+                        {t('professions.register_modal.subtype_label')}
+                      </Text>
+                      <CustomTextInput
+                        style={styles.textInput}
+                        placeholder={t(
+                          'professions.register_modal.subtype_placeholder'
+                        )}
+                        placeholderTextColor={
+                          themeController.current?.formInputPlaceholderColor
+                        }
+                        value={subtype}
+                        onChangeText={applySelectedSubtype}
+                      />
+                    </View>
 
-                <View style={styles.inputContainer}>
-                  <Text style={styles.label}>
-                    {t('professions.register_modal.subtype_label')}
-                  </Text>
-                  <CustomTextInput
-                    style={styles.textInput}
-                    placeholder={t(
-                      'professions.register_modal.subtype_placeholder'
-                    )}
-                    placeholderTextColor={
-                      themeController.current?.formInputPlaceholderColor
-                    }
-                    value={subtype}
-                    onChangeText={applySelectedSubtype}
-                  />
-                </View>
+                    <ProfessionDocumentsBlock
+                      value={documents}
+                      onChange={setDocuments}
+                      width={sizes.inputWidth}
+                    />
 
-                <ProfessionDocumentsBlock
-                  value={documents}
-                  onChange={setDocuments}
-                  width={sizes.inputWidth}
-                />
-
-                <TouchableOpacity style={styles.sendButton} onPress={handleSend}>
-                  <Text style={styles.sendButtonText}>
-                    {t('professions.register_modal.send_button')}
-                  </Text>
-                </TouchableOpacity>
-              </>
-            )}
-          </View>
+                    <TouchableOpacity style={styles.sendButton} onPress={handleSend}>
+                      <Text style={styles.sendButtonText}>
+                        {t('professions.register_modal.send_button')}
+                      </Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+              </View>
             </TouchableWithoutFeedback>
-        </View>
+          </View>
         </TouchableWithoutFeedback>
       </AppModal>
       <AddProfessionModal

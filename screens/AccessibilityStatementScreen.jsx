@@ -3,6 +3,7 @@ import {
   View,
   Text,
   TouchableOpacity,
+  Pressable,
   ScrollView,
   StyleSheet,
   Platform,
@@ -16,6 +17,7 @@ import { BASE_DESIGN_HEIGHT, scaleByHeight, scaleByHeightMobile } from '../utils
 import { icons } from '../constants/icons';
 import { ACCESSIBILITY_HIT_SLOP } from '../constants/themes';
 import AppHeading from '../components/ui/AppHeading';
+import { MODAL_SLIDE_OFFSET } from '../components/ui/useModalTransition';
 
 /**
  * Screen displaying the official Accessibility Statement (הצהרת נגישות)
@@ -46,6 +48,8 @@ export default function AccessibilityStatementScreen({ onBack }) {
       gap: scale(16, { maxScale: 1.2 }),
       blockMargin: scale(20, { maxScale: 1.2 }),
       cardRadius: scale(8),
+      modalWidth: isWebLandscape ? scale(580) : '100%',
+      modalHeight: isWebLandscape ? scale(650) : '100%',
       linkMarginTop: scale(8, { maxScale: 1.2 }),
       bulletSize: scale(18, { maxScale: 1.25 }),
       lastUpdatedMarginTop: scale(10, { maxScale: 1.2 }),
@@ -62,8 +66,17 @@ export default function AccessibilityStatementScreen({ onBack }) {
     Linking.openURL(`tel:${phone}`);
   };
 
-  return (
-    <View style={[styles.root, { backgroundColor: theme.backgroundColor }]}>
+  const cardContent = (
+    <View
+      style={[
+        styles.root,
+        { backgroundColor: theme.backgroundColor },
+        isWebLandscape && {
+          borderRadius: sizes.cardRadius,
+          overflow: 'hidden',
+        },
+      ]}
+    >
       {/* Top Bar */}
       <View
         style={[
@@ -337,11 +350,44 @@ export default function AccessibilityStatementScreen({ onBack }) {
       </ScrollView>
     </View>
   );
+
+  if (isWebLandscape) {
+    return (
+      <Pressable
+        onPress={onBack}
+        style={styles.webBackdrop}
+      >
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
+          style={{
+            width: sizes.modalWidth,
+            maxWidth: '90%',
+            height: sizes.modalHeight,
+            maxHeight: '88%',
+          }}
+          accessibilityViewIsModal={true}
+          role="dialog"
+          aria-modal="true"
+        >
+          {cardContent}
+        </Pressable>
+      </Pressable>
+    );
+  }
+
+  return cardContent;
 }
 
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  webBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingTop: MODAL_SLIDE_OFFSET,
   },
   topBar: {
     alignItems: 'center',
