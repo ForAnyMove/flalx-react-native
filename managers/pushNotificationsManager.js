@@ -21,6 +21,56 @@ export function getRegisteredPushToken() {
     return lastRegisteredToken;
 }
 
+// ─── Device registration with retry ─────────────────────────────────────────
+// 1 attempt + 3 retries with backoff. Only transient failures are retried
+// (network error / timeout / 408 / 429 / 5xx). Other 4xx — including
+// 403 MFA_REQUIRED — are not: the effect below re-runs on its own once the
+// session becomes fully authenticated (status / authLevel change).
+const REGISTER_RETRY_DELAYS_MS = [2000, 5000, 15000];
+const REGISTER_ATTEMPT_TIMEOUT_MS = 15000;
+
+function withTimeout(promise, ms) {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+            const err = new Error(`registerDevice timed out after ${ms}ms`);
+            err.isTimeout = true;
+            reject(err);
+        }, ms);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+function isRetryableRegisterError(e) {
+    if (e?.isTimeout) return true;
+    const status = e?.status ?? e?.response?.status;
+    if (!status) return true; // no response at all — network failure
+    return status === 408 || status === 429 || status >= 500;
+}
+
+async function registerDeviceWithRetry(session, token, isCancelled) {
+    for (let attempt = 0; ; attempt++) {
+        if (isCancelled()) return false;
+        try {
+            await withTimeout(
+                registerDevice(session, token, Platform.OS, 'fcm', i18n.language),
+                REGISTER_ATTEMPT_TIMEOUT_MS
+            );
+            return true;
+        } catch (e) {
+            if (!isRetryableRegisterError(e) || attempt >= REGISTER_RETRY_DELAYS_MS.length) {
+                throw e;
+            }
+            const delay = REGISTER_RETRY_DELAYS_MS[attempt];
+            logWarn(
+                `usePushNotifications: registerDevice attempt ${attempt + 1} failed, retrying in ${delay}ms`,
+                e?.message || e
+            );
+            await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+    }
+}
+
 // ─── Notification tap handler ────────────────────────────────────────────────
 /**
  * Called when the user taps a push notification (foreground or background).
@@ -137,6 +187,8 @@ export default function usePushNotifications({
         // Only run when authenticated
         if (!session?.status) return;
 
+        let cancelled = false;
+        const isCancelled = () => cancelled;
         let unsubForeground = () => {};
         let unsubResponse = () => {};
         let unsubTokenRefresh = () => {};
@@ -197,7 +249,7 @@ export default function usePushNotifications({
                         logInfo('usePushNotifications: token refreshed:', data);
                         registeredTokenRef.current = data;
                         lastRegisteredToken = data;
-                        registerDevice(session, data, Platform.OS, 'fcm', i18n.language).catch((e) =>
+                        registerDeviceWithRetry(session, data, isCancelled).catch((e) =>
                             logError('usePushNotifications: token refresh registration failed', e)
                         );
                     });
@@ -211,8 +263,8 @@ export default function usePushNotifications({
 
                 logInfo('usePushNotifications: FCM token ready:', token);
 
-                await registerDevice(session, token, Platform.OS, 'fcm', i18n.language);
-                logInfo('usePushNotifications: device registered on server');
+                const registered = await registerDeviceWithRetry(session, token, isCancelled);
+                if (registered) logInfo('usePushNotifications: device registered on server');
 
             } catch (e) {
                 logError('usePushNotifications: init error', e);
@@ -222,6 +274,7 @@ export default function usePushNotifications({
         init();
 
         return () => {
+            cancelled = true;
             unsubForeground();
             unsubResponse();
             unsubTokenRefresh();
@@ -232,5 +285,8 @@ export default function usePushNotifications({
             registeredTokenRef.current = null;
             lastRegisteredToken = null;
         };
-    }, [session?.status]);
+        // authLevel too: re-register after MFA verification raises the session
+        // to aal2 even if nextStep was already 'authenticated' (a register call
+        // made at aal1 may have been rejected with 403 MFA_REQUIRED).
+    }, [session?.status, session?.authLevel]);
 }
